@@ -199,6 +199,7 @@ class PodosomeExperimentRunner:
             for scene in ImageReader(file_path).image_data():
                 for cell in MacrophageDetector(scene, channel=0, only_center_mask=True).blackout_non_mask_areas():
                     podosome_mask = PodosomeDetector(cell, channel=0).detect()
+                    print(f"Podosome mask shape: {podosome_mask.shape}")
                     podosome_cell = PodosomeManager(
                         mask_3d=podosome_mask,
                         size_um=1,
@@ -272,14 +273,20 @@ def podosome_profile_run(experiment_path: str, output_path: str = None, **kwargs
     
     experiments = ExperimentHandler(experiment_path)
     colormap_list = ['afmhot', 'mako', 'viridis', 'plasma', 'inferno', 'cividis']
-    
-    for experiment in experiments.each_file_is_one_experiment:
+
+    experiment_files = experiments.each_file_is_one_experiment
+    if not experiment_files:
+        experiment_files = experiments.each_folder_is_one_experiment
+
+    for experiment in experiment_files:
+
         results = PodosomeExperimentRunner(experiment).run()
         
         for idx, key in enumerate(results):
             result = results[key]
             cmap = colormap_list[idx % len(colormap_list)]
             
+            print(result.mean_radial_profile.shape)
             viz.plot_profiles(
                 result.mean_radial_profile,
                 save_path=result.file_path,
@@ -293,7 +300,7 @@ def podosome_profile_run(experiment_path: str, output_path: str = None, **kwargs
 
 if __name__ == "__main__":
 
-    test = pla_analysis_run(r"D:\Microscopy Testing\20250408 FULL RUN DREB VS EB3", output_path=r"D:\Microscopy Testing\20250408 FULL RUN DREB VS EB3\output")
-    
+    #test = pla_analysis_run(r"D:\Microscopy Testing\20250408 FULL RUN DREB VS EB3", output_path=r"D:\Microscopy Testing\20250408 FULL RUN DREB VS EB3\output")
+    podosome_profile_run(r"C:\Users\bryan\Downloads\wetransfer_transfection_bipc-fl-gfp_2025-08-05_1251\Transfection_BipC-FL-GFP")
     podosome_profile_run(r"D:\Microscopy Testing\20250406 FULL PODOPROFILE RUN", output_path=r"D:\Microscopy Testing\20250406 FULL PODOPROFILE RUN\output")
 

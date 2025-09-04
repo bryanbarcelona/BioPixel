@@ -312,6 +312,7 @@ class PodosomeProfileAnalyzer:
         Returns:
             np.ndarray: Array of radial profiles (shape: [z_slices, num_directions, num_samples])
         """
+
         all_profiles = []
         for z in range(image_data.shape[0]):
             profiles = self._get_slice_profiles(
@@ -323,6 +324,8 @@ class PodosomeProfileAnalyzer:
                 num_samples
             )
             all_profiles.append(profiles)
+        print(f"All profiles shape: {np.stack(all_profiles).shape}")
+        breakpoint()
         return np.stack(all_profiles)
 
     @staticmethod

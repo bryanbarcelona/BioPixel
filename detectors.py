@@ -202,6 +202,13 @@ class CellPoseDetector:
             min_size=params.min_size,
         )
 
+        import tifffile
+        
+        tifffile.imwrite(r"D:\Microscopy Testing\20250725 3D Detection Example\flows1.tif", flows[0].astype(np.uint8))
+        tifffile.imwrite(r"D:\Microscopy Testing\20250725 3D Detection Example\flows2.tif", flows[1].astype(np.uint8))
+        tifffile.imwrite(r"D:\Microscopy Testing\20250725 3D Detection Example\flows3.tif", flows[2].astype(np.uint8))
+        tifffile.imwrite(r"D:\Microscopy Testing\20250725 3D Detection Example\flows4.tif", flows[3].astype(np.uint8))
+
         masks = masks.astype(np.uint16)
 
         masks = self._trim_to_original_size(masks)
@@ -1658,6 +1665,12 @@ class SignalDetector:
             initial_signals.extend(blurred_signals)
 
             layer_signals = detect_signals(masked_image_stack_blurred, adjust_min_radius=5, color=(0, 255, 0), allowed_radius=None, exclude_pinched_signals=False, use_threshold_intervals=True)
+
+            import pickle
+            
+            with open(r"G:\Microscopy Testing\20241014 Single Cut Out PLA\all_signals.pkl", "wb") as f:
+                pickle.dump(layer_signals, f)
+            
             filtered_layer_signals = filter_circles(layer_signals)
             masked_max_projection_filtered = apply_mask(masked_max_projection_blurred, filtered_layer_signals, threshold=50)
             masked_image_stack_filtered = apply_mask(masked_image_stack_blurred, filtered_layer_signals, threshold=50)
@@ -1678,8 +1691,14 @@ class SignalDetector:
             peak_signals = detect_signals(blurred_average_image, use_peak_detection_only=True)
             initial_signals.extend(peak_signals)
 
+            # import pickle
+
+
+
             final_signals = find_max_intensity_z_with_circle(initial_signals, self._single_channel_tensor)
 
+            with open(r"G:\Microscopy Testing\20241014 Single Cut Out PLA\curated_signals.pkl", "wb") as f:
+                pickle.dump(final_signals, f)
 
             return final_signals
         
@@ -1688,10 +1707,252 @@ class SignalDetector:
         self._signals = signals
 
         return signals
+
+def visualize_signals(zxy_array: np.ndarray, signals: List[Signal], output_prefix: str):
+    """
+    Visualize signals on a 3D array with multiple output options.
     
+    Args:
+        zxy_array: 3D array in zyx order (will be processed as z,y,x)
+        signals: List of Signal objects
+        output_prefix: Prefix for output filenames
+    """
+    # Convert to z,y,x if needed (assuming input is z,y,x)
+
+    import tifffile
+    volume = zxy_array
+    
+    # Create max projection
+    max_proj = np.max(volume, axis=0)
+    
+    # Get all unique colors from signals
+    unique_colors = list({signal.circle_color for signal in signals})
+    
+    # 1. Create separate TIFFs for each color (max projection)
+    for color in unique_colors:
+        # Create blank RGB image
+        color_proj = np.zeros((max_proj.shape[0], max_proj.shape[1], 3), dtype=np.uint8)
+        
+        # Draw circles for this color
+        for signal in signals:
+            if signal.circle_color == color:
+                y, x = np.ogrid[-signal.center[0]:max_proj.shape[0]-signal.center[0], 
+                                -signal.center[1]:max_proj.shape[1]-signal.center[1]]
+                mask = x*x + y*y <= signal.radius**2
+                color_proj[mask] = color
+        
+        # Save the color-specific projection
+        tifffile.imwrite(rf"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\{output_prefix}_color_{color[0]}_{color[1]}_{color[2]}.tif", color_proj)
+    
+    # 2. Create combined max projection with all circles
+    combined_proj = np.zeros((max_proj.shape[0], max_proj.shape[1], 3), dtype=np.uint8)
+    for signal in signals:
+        y, x = np.ogrid[-signal.center[0]:max_proj.shape[0]-signal.center[0], 
+                        -signal.center[1]:max_proj.shape[1]-signal.center[1]]
+        mask = x*x + y*y <= signal.radius**2
+        combined_proj[mask] = signal.circle_color
+    tifffile.imwrite(rf"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\{output_prefix}_combined_projection.tif", combined_proj)
+    
+    # 3. Create 3D volume with circles at correct z positions
+    volume_rgb = np.zeros((volume.shape[0], volume.shape[1], volume.shape[2], 3), dtype=np.uint8)
+    
+    # Convert grayscale volume to RGB (copy to all channels)
+    for z in range(volume.shape[0]):
+        for c in range(3):
+            volume_rgb[z, :, :, c] = volume[z, :, :]
+    
+    # Draw circles in 3D volume
+    for signal in signals:
+        z = signal.z
+        if 0 <= z < volume.shape[0]:
+            y, x = np.ogrid[-signal.center[0]:volume.shape[1]-signal.center[0], 
+                            -signal.center[1]:volume.shape[2]-signal.center[1]]
+            mask = x*x + y*y <= signal.radius**2
+            volume_rgb[z, mask] = signal.area_circle
+    
+    # Save 3D volume (note: tifffile expects z,y,x,c order for RGB volumes)
+    tifffile.imwrite(rf"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\{output_prefix}_3d_circles.tif", volume_rgb)
+
+
+def draw_glowing_circle(
+    image: np.ndarray,
+    center: tuple[int, int],
+    radius: int,
+    color: tuple[int, int, int],
+    glow_intensity: float = 0.8,
+    blur_sigma: int = None,
+    core_radius_ratio: float = 0.25,
+) -> np.ndarray:
+    """
+    Draws a glowing circle on an RGB image.
+    
+    Args:
+        image: Input RGB image (numpy array, shape [H, W, 3]).
+        center: (x, y) coordinates of the circle center.
+        radius: Radius of the glow effect.
+        color: BGR color tuple (e.g., (0, 255, 255) for yellow).
+        glow_intensity: Brightness multiplier (0.1 to 2.0).
+        blur_sigma: Gaussian blur strength (None = auto-calculated).
+        core_radius_ratio: Size of the bright core relative to `radius`.
+    
+    Returns:
+        Image with the glowing circle drawn.
+    """
+    radius = 5
+    if blur_sigma is None:
+        blur_sigma = max(radius // 4, 1)  # Default blur strength
+    
+    # Create a temporary glow layer
+    glow_layer = np.zeros_like(image, dtype=np.float32)
+    
+    # Draw concentric circles (fading outward)
+    for r in range(radius, 0, -5):
+        alpha = (r / radius) ** 2  # Quadratic fade for smoother glow
+        current_color = [c * alpha * glow_intensity for c in color]
+        cv2.circle(glow_layer, center, r, current_color, -1)
+    
+    # Apply Gaussian blur for the glow effect
+    glow_layer = cv2.GaussianBlur(glow_layer, (0, 0), blur_sigma)
+    
+    # Draw the bright core
+    core_radius = int(radius * core_radius_ratio)
+    cv2.circle(glow_layer, center, core_radius, color, -1)
+    
+    # Blend with the original image
+    image = cv2.addWeighted(image.astype(np.float32), 1.0, glow_layer, 1.0, 0)
+    return np.clip(image, 0, 255).astype(np.uint8)
+
+import cv2
+import numpy as np
+
+def draw_glowing_circle_transparent(
+    center: tuple[int, int],
+    radius: int,
+    color: tuple[int, int, int],
+    image_size: tuple[int, int] = (500, 500),
+    glow_intensity: float = 3.0,  # Increased default
+    blur_sigma: int = None,
+) -> np.ndarray:
+    """
+    Pure glow effect without a core.
+    """
+    if blur_sigma is None:
+        blur_sigma = radius // 2  # More conservative blur
+    
+    # 1. Create a solid circle (will be blurred into glow)
+    rgba_float = np.zeros((image_size[1], image_size[0], 4), dtype=np.float32)
+    cv2.circle(rgba_float, center, radius, (*color, 255), -1)
+    
+    # 2. Create a sharper alpha mask (no core fade)
+    y, x = np.ogrid[:image_size[1], :image_size[0]]
+    dist = np.sqrt((x - center[0])**2 + (y - center[1])**2)
+    alpha = np.where(dist <= radius, 255, 0)  # Hard edge
+    rgba_float[..., 3] = alpha
+    
+    # 3. Apply heavy blur to RGB only (keep alpha sharp)
+    blurred_rgb = cv2.GaussianBlur(rgba_float[..., :3], (0, 0), blur_sigma)
+    
+    # 4. Boost intensity and combine
+    rgba_float[..., :3] = blurred_rgb * glow_intensity
+    return np.clip(rgba_float, 0, 255).astype(np.uint8)
+
+def visualizations(image_path: str, signals: List[Signal], channel: int = 0):
+    """
+    Visualize signals on a 3D image stack and save results.
+    
+    Args:
+        image_path: Path to the input image file
+        signals: List of Signal objects
+        output_prefix: Prefix for output filenames
+    """
+    import tifffile
+    with tifffile.TiffFile(image_path) as tif:
+        image_data = tif.asarray()
+        image_data = image_data[:, channel, :, :]
+
+    image_data = np.max(image_data, axis=0)
+    image_size = image_data.shape
+    final_image = np.zeros((image_size[1], image_size[0], 4), dtype=np.uint8)
+    image_data = np.stack([image_data] * 3, axis=-1)
+    image_data = np.zeros_like(image_data, dtype=np.uint8)
+    print("Image data shape:", image_data.shape)
+
+    print(f"Number of signals detected: {len(signals)}")
+
+    unique_colors = list({signal.circle_color for signal in signals})
+
+    print("Unique colors:", unique_colors)
+
+    for color in unique_colors:
+        for signal in signals:
+            if signal.circle_color == color:
+                # image_data = draw_glowing_circle(
+                #     image_data, 
+                #     center=signal.center, 
+                #     radius=signal.radius, 
+                #     color=color, 
+                #     glow_intensity=0.8, 
+                #     blur_sigma=5,
+                #     core_radius_ratio=0.25
+                # )
+                glow = draw_glowing_circle_transparent(signal.center, signal.radius, color, image_size, glow_intensity=2.5, blur_sigma=30, core_radius_ratio=0.25)
+                # Blend with the final image (alpha compositing)
+                mask = glow[:, :, 3:] / 255.0  # Alpha mask
+                final_image[:, :, :3] = (1 - mask) * final_image[:, :, :3] + mask * glow[:, :, :3]
+                final_image[:, :, 3] = np.maximum(final_image[:, :, 3], glow[:, :, 3])  # Combine alpha
+    
+    # Save the result
+    cv2.imwrite(r"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\multi_glow_circles.png", final_image)
+
+    print(f"Image data shape after drawing circles: {image_data.shape}")
+    image_data = cv2.cvtColor(image_data, cv2.COLOR_BGR2RGB)
+    
+    plt.imshow(image_data)  # Assumes RGB format
+    plt.axis('off')        # Hide axes for a clean look
+    plt.title("Glowing Circles")
+    plt.show()
+
 if __name__ == "__main__":
 
-    pass
+    base_dir =r"D:\Microscopy Testing\20250725 3D Detection Example"
 
+    import tifffile
+    with tifffile.TiffFile(r"D:\Microscopy Testing\20250725 3D Detection Example\Clathrin vs Drebrin PLA Series 1_focused.tif") as tif:
+        image_data = tif.asarray()
+        #image_data = image_data[:, 0, :, :]
+
+    print("Image data shape:", image_data.shape)
+
+    tester = PodosomeDetector(image_data, channel=1)
+    masks, image_3d_normalized = tester.detect()
+
+    masks = binary_array = (masks != 0).astype(np.uint8) * 255
+
+    print("Masks shape:", masks.shape, "dtype:", masks.dtype)
+    print("Image 3D normalized shape:", image_3d_normalized.shape, "dtype:", image_3d_normalized.dtype)
+
+    tifffile.imwrite(r"D:\Microscopy Testing\20250725 3D Detection Example\masks.tif", masks.astype(np.uint8))
+    tifffile.imwrite(r"D:\Microscopy Testing\20250725 3D Detection Example\image_3d_normalized.tif", image_3d_normalized.astype(np.uint8))
+
+    # test_tensor = SignalDetector(image_data, channel=0)
+    
+    # signals = test_tensor.detect()
+    
+    # image_data = image_data[:, 0, :, :]
+    # # visualize_signals(image_data, signals, "test_output")
+    # print(f"Detected {len(signals)} signals.")
+    # for signal in signals:
+    #     print(f"Signal color: {signal.circle_color}, Center: {signal.center}, Radius: {signal.radius}, Z: {signal.z}")
+
+    # import pickle
+    # image_path = r"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\Clathrin vs Drebrin PLA Series 6.tif"
+    # all_signals_pickle = r"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\curated_signals.pkl"
+    # curated_signals_pickle = r"G:\Microscopy Testing\20240729 PLA Detection Test\TIF\curated_signals.pkl"
+
+    # with open(all_signals_pickle, "rb") as f:
+    #     signals = pickle.load(f)
+    # print(f"Loaded {len(signals)} signals from {all_signals_pickle}")
+
+    # visualizations(image_path, signals, channel=0)
         
         

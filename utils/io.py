@@ -333,8 +333,23 @@ class ExperimentHandler:
         """List of experiment dicts (one per file)."""
         experiments = []
         for file in self.get_microscopy_files():
-            meta = self.get_experiment_metadata(file, channel_names=["F-Actin"], from_filename=1)
+            meta = self.get_experiment_metadata(file, channel_names=["F-Actin", "DAPI"], from_filename=1)
             meta["files"] = [file]
+            experiments.append(meta)
+        return experiments
+
+    @property
+    def each_folder_is_one_experiment(self):
+        """List of experiment dicts (one per folder)."""
+        experiments = []
+        for folder in self.base_directory.iterdir():
+            if not folder.is_dir():
+                continue
+            microscopy_files = self.get_microscopy_files(folder)
+            if not microscopy_files:
+                continue
+            meta = self.get_experiment_metadata(microscopy_files, channel_names=["F-Actin", "DAPI"], from_filename=1)
+            meta["files"] = microscopy_files
             experiments.append(meta)
         return experiments
 
@@ -343,7 +358,7 @@ class ExperimentHandler:
             files = [Path(files)]
 
         main_file = files[0]
-        label = main_file.stem
+        label = main_file.parent.stem if len(files) > 1 else main_file.stem
 
         # Default channel names
         if channel_names is None:
@@ -404,7 +419,8 @@ if __name__ == "__main__":
     # print(dm.get_resource_path("Freedom\FUCK"))
     dir = r"D:\Microscopy Testing\20240710 LIF-OIB-ND-CZI_test_files"
     dir = r"D:\Microscopy Testing\20250406 FULL PODOPROFILE RUN"
-    files = ExperimentHandler(dir).each_file_is_one_experiment
+    dir = r"C:\Users\bryan\Downloads\wetransfer_transfection_bipc-fl-gfp_2025-08-05_1251\Transfection_BipC-FL-GFP"
+    files = ExperimentHandler(dir).each_folder_is_one_experiment
     print(files)
     files = ExperimentHandler().each_file_is_one_experiment
     print("Files found:")
