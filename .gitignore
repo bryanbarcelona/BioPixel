@@ -24,9 +24,6 @@ startup_status
 
 # Ignore legacy or unused files or folders
 legacy/
-src/
-main.py
-pyproject.toml
 .python-version
 
 # Ignore any other files not related to the code
@@ -37,6 +34,7 @@ pyproject.toml
 
 # Ignore tester.py (do NOT track this file)
 /tester.py
+/tester_refactor_detectors.py
 /test_bar_plot.png
 /utils/mask_counter.py
 /utils/prep_tifs_4_testing.py

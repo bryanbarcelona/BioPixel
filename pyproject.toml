@@ -1,0 +1,131 @@
+[project]
+name = "biopixel"
+version = "1.0.0"
+description = "Automated 3D microscopy image analysis for macrophage podosome quantification and PLA spatial mapping"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Bryan Barcelona", email = "bryan.barcelona@gmail.com" }]
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "cellpose==3.1.1",
+    "imagetensors>=0.2.1",
+    "lutopia>=0.2.0",
+    "matplotlib>=3.10.8",
+    "numba>=0.63.1",
+    "numpy>=2.0.2",
+    "opencv-python>=4.13.0.90",
+    "pandas>=2.3.3",
+    "pillow>=12.1.0",
+    "platformdirs>=4.5.1",
+    "scikit-image>=0.26.0",
+    "seaborn>=0.13.2",
+    "torch>=2.6.0",
+]
+
+[project.optional-dependencies]
+cuda = [
+    "nvidia-cuda-runtime>=13.1.80",
+]
+
+[project.scripts]
+biopixel = "biopixel._cli:main"
+
+[project.urls]
+Homepage = "https://github.com/bryanbarcelona/BioPixel"
+Repository = "https://github.com/bryanbarcelona/BioPixel"
+
+[dependency-groups]
+dev = [
+    "commitizen>=4.10.0",
+    "pip-audit>=2.9.0",
+    "pre-commit>=4.5.0",
+    "pytest>=9.0.1",
+    "pytest-cov>=7.0.0",
+    "taskipy>=1.14.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.17,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.taskipy.tasks]
+lint   = "uvx ruff check . --fix"
+format = "uvx ruff format ."
+type   = "uvx ty check ."
+test   = "uv run pytest"
+audit  = "uv run pip-audit --skip-editable"
+
+[tool.ruff]
+preview = true
+line-length = 120
+target-version = "py312"
+extend-exclude = ["legacy"]
+fix = true
+
+lint.select = [
+    "E", "W", "F", "I", "UP", "B", "C4", "S", "BLE", "FBT",
+    "A", "C90", "T10", "ISC", "ICN", "G", "PIE", "T20",
+    "PT", "Q", "RUF", "SIM", "TID", "ARG", "PTH", "ERA",
+    "PL", "TRY", "ANN",
+]
+lint.ignore = [
+    "E501", "ISC001", "COM812", "S101",
+    "PLR0913", "PLR2004", "TRY003", "ANN401",
+    "Q000", "Q003", "T201", "RUF003", "FBT001",
+    "RUF067", "PLW0603", "ANN204",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["biopixel"]
+combine-as-imports = true
+force-wrap-aliases = true
+
+[tool.ruff.format]
+quote-style = "single"
+docstring-code-format = true
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN001", "ANN201", "PLC2701", "PT006", "PLR6301"]
+
+[tool.ty.src]
+include = ["src/", "tests/"]
+exclude = [".venv/"]
+
+[tool.ty.rules]
+invalid-return-type = "error"
+
+[tool.commitizen]
+version_provider = "uv"
+tag_format = "v${version}"
+major_version_zero = true
+bump_message = "chore(release): $current_version → $new_version"
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple/"
+publish-url = "https://upload.pypi.org/legacy/"
+explicit = true
+
+[[tool.uv.index]]
+name = "testpypi"
+url = "https://test.pypi.org/simple/"
+publish-url = "https://test.pypi.org/legacy/"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+torchvision = { index = "pytorch-cuda" }
+torchaudio = { index = "pytorch-cuda" }
