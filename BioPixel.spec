@@ -3,7 +3,7 @@
 
 a = Analysis(
     ['biopixel.py'],
-    pathex=['D:\\Coding\\BioPixel'],
+    pathex=[SPECPATH],
     binaries=[],
     datas=[],
     hiddenimports=[

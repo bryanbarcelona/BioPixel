@@ -57,3 +57,9 @@ images/images/Splash Screen/
 images/images/Splash Screen/Designer (1).jpeg
 images/images/Splash Screen/Designer.jpeg
 images/images/Splash Screen/Designer__1_-removebg-preview.png
+# Design sources (large binaries, kept locally)
+*.psd
+
+# Local editor settings and draft images
+.vscode/
+images/drafts/

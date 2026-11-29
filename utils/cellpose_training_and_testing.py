@@ -1093,7 +1093,7 @@ if __name__ == "__main__":
     main_dir = get_main_dir()
     #setup_data_split(main_dir, split_ratio=(60, 20, 20))
     #model_path = train_model(main_dir)
-    model_path = r"D:\Coding\BioPixel\models\podotect"
+    model_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'models', 'podotect')
     
     # THIS IS FOR MACROPHAGE DETECTION
     # test_detection(main_dir, model_path=model_path, min_canvas_size=(2000, 2000), diameter=750)

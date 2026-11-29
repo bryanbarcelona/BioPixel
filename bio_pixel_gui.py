@@ -3,7 +3,7 @@ from PyQt5.QtCore import QFileInfo, Qt
 from PyQt5 import uic
 import biopixelguiresource
 import sys
-from biopixel import BioPixelEntry
+from biopixel_cli import BioPixelEntry
 import os
 
 class MainWindow(QMainWindow):

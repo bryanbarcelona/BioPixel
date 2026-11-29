@@ -97,65 +97,55 @@ Each manufacturer uses incompatible file formats:
 
 ---
 
-## 🧰 Prerequisites
+## Prerequisites
 
-> 💡 **GPU Support**
->
-> If you want to use your **NVIDIA GPU** for faster image processing (especially with Cellpose), you must:
->
-> - Have a compatible **NVIDIA GPU**
-> - Install the correct **CUDA toolkit and cuDNN** libraries for your system
-> - Install **PyTorch with GPU support**
->
-> You can find the correct instructions and compatibility info here:
-> 👉 [PyTorch Get Started (with CUDA)](https://pytorch.org/get-started/locally/)
->
-> ⚠️ BioPixel does **not** automatically install GPU dependencies. If GPU isn't set up, it will fall back to CPU.
+**Python 3.12+** is required. GPU is optional but recommended for Cellpose segmentation speed.
 
-
-This tool is built for local use on Windows systems and assumes minimal programming experience. To use BioPixel, you’ll need:
-
-- 🐍 **[Miniconda](https://docs.conda.io/en/latest/miniconda.html)** installed (preferred over Anaconda for lightweight environments)
-- 🧬 **[Git for Windows](https://git-scm.com/download/win)**  Required to download (clone) the project from GitHub. After installing, you'll be able to use the `git` command in your terminal.
-- 📂 Basic familiarity with your file system (copying/pasting paths)
-- 🖼️ Microscopy images in one of the following formats:
-  - `.lif`, `.czi`, `.tif`, `.nd`, `.oib` *(only `.lif` has been fully tested)*
-- 💡 Optional: GPU for faster Cellpose segmentation
+> GPU note: BioPixel auto-detects CUDA at runtime and falls back to CPU if unavailable.
+> For GPU support, install PyTorch with CUDA first: https://pytorch.org/get-started/locally/
 
 ---
 
-## 📦 Setup Instructions
+## Installation
 
-> 💡 **Before you begin:**  
-> Open the **Anaconda Prompt** (or your preferred terminal) and navigate to the folder where you want to store the BioPixel code. For example:
->
-> ```bash
-> cd D:\MyProjects
-> ```
+### Option A — pip (recommended for users)
 
-### 1. Clone the repository
+```bash
+pip install biopixel
+```
+
+Then download the Cellpose models and place them in the default model directory:
+
+```bash
+biopixel models   # shows expected model paths on your system
+```
+
+### Option B — uv (recommended for developers)
 
 ```bash
 git clone https://github.com/bryanbarcelona/BioPixel.git
 cd BioPixel
+uv sync
+uv pip install -e .
 ```
 
-### 2. Create the Conda environment
+### Option C — Conda (legacy, still supported)
 
 ```bash
+git clone https://github.com/bryanbarcelona/BioPixel.git
+cd BioPixel
 conda env create -f environment.yml
-```
-
-### 3. Activate the environment
-
-```bash
 conda activate biopixel-env
+pip install -e .
 ```
 
-### 4. Run the tool
+### Running the tool
 
 ```bash
-python biopixel.py
+biopixel                      # interactive mode
+biopixel pla <path>           # PLA analysis
+biopixel podosome <path>      # podosome profiling
+biopixel models               # show model paths and status
 ```
 
 ---
